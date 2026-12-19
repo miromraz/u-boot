@@ -11,11 +11,13 @@
 
 #include <circbuf.h>
 #include <console.h>
+#include <env.h>
 #include <errno.h>
 #include <g_dnl.h>
 #include <malloc.h>
 #include <memalign.h>
 #include <stdio_dev.h>
+#include <time.h>
 #include <version.h>
 #include <watchdog.h>
 
@@ -647,6 +649,7 @@ static int acm_stdio_stop(struct stdio_dev *dev)
 static int acm_stdio_start(struct stdio_dev *dev)
 {
 	struct udevice *udc = NULL;
+	ulong timeout, start;
 	int ret;
 
 	if (dev->priv)
@@ -673,10 +676,17 @@ static int acm_stdio_start(struct stdio_dev *dev)
 	default_acm_function->udc = udc;
 	dev->priv = default_acm_function;
 
+	timeout = env_get_ulong("usbacm_timeout", 10, 0);
+	start = get_timer(0);
 	while (!acm_connected(dev)) {
 		if (ctrlc()) {
 			acm_stdio_stop(dev);
 			return -ECANCELED;
+		}
+
+		if (timeout && get_timer(start) >= timeout) {
+			acm_stdio_stop(dev);
+			return -ETIMEDOUT;
 		}
 
 		schedule();

@@ -393,6 +393,12 @@ tftpwindowsize
     This means the count of blocks we can receive before
     sending ack to server.
 
+usbacm_timeout
+    Maximum time in milliseconds to wait for a USB host to configure
+    the CDC ACM console when starting the ``usbacm`` stdio device.
+    If the timeout expires, U-Boot releases the gadget and returns an
+    error. A value of zero or an unset variable waits indefinitely.
+
 usb_ignorelist
     Ignore USB devices to prevent binding them to an USB device driver. This can
     be used to ignore devices are for some reason undesirable or causes crashes

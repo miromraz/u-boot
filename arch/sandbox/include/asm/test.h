@@ -394,4 +394,13 @@ typedef int (*sandbox_virtio_notify_t)(struct udevice *dev,
 void sandbox_virtio_set_notify(struct udevice *dev,
 			       sandbox_virtio_notify_t notify);
 
+/**
+ * sandbox_mmc_set_status() - Set the next card status and DAT0 behaviour
+ *
+ * @dev: Sandbox MMC controller
+ * @error_cmd: Command returning a one-shot error in its response
+ * @dat0: true to emulate hardware busy polling
+ */
+void sandbox_mmc_set_status(struct udevice *dev, uint error_cmd, bool dat0);
+
 #endif

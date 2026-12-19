@@ -216,6 +216,10 @@ static ulong mmc_write_blocks(struct mmc *mmc, lbaint_t start,
 			printf("mmc fail to send stop cmd\n");
 			return 0;
 		}
+
+		/* CMD12 may report an error which is cleared before CMD13. */
+		if (cmd.response[0] & MMC_STATUS_MASK)
+			err = -ECOMM;
 	}
 
 	/* Waiting for the ready status */

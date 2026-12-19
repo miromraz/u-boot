@@ -6,6 +6,7 @@
 #include <dm.h>
 #include <mmc.h>
 #include <part.h>
+#include <asm/test.h>
 #include <dm/test.h>
 #include <test/test.h>
 #include <test/ut.h>
@@ -51,3 +52,34 @@ static int dm_test_mmc_blk(struct unit_test_state *uts)
 	return 0;
 }
 DM_TEST(dm_test_mmc_blk, UTF_SCAN_PDATA | UTF_SCAN_FDT);
+
+/* A card may report an error and READY_FOR_DATA in the same R1 response. */
+static int dm_test_mmc_status(struct unit_test_state *uts)
+{
+	struct blk_desc *desc;
+	struct udevice *dev;
+	char buf[1024] = {};
+	int dat0;
+
+	ut_assertok(blk_get_device_by_str("mmc", "0", &desc));
+	dev = dev_get_parent(desc->bdev);
+	ut_asserteq(512, desc->blksz);
+
+	for (dat0 = 0; dat0 < 2; dat0++) {
+		sandbox_mmc_set_status(dev, MMC_CMD_SEND_STATUS, dat0);
+		ut_asserteq(0, blk_dwrite(desc, 0, 1, buf));
+		ut_asserteq(1, blk_dwrite(desc, 0, 1, buf));
+
+		sandbox_mmc_set_status(dev, MMC_CMD_SEND_STATUS, dat0);
+		ut_asserteq(0, blk_derase(desc, 0, 1));
+		ut_asserteq(1, blk_derase(desc, 0, 1));
+
+		sandbox_mmc_set_status(dev, MMC_CMD_STOP_TRANSMISSION, dat0);
+		ut_asserteq(0, blk_dwrite(desc, 0, 2, buf));
+		ut_asserteq(2, blk_dwrite(desc, 0, 2, buf));
+	}
+
+	return 0;
+}
+
+DM_TEST(dm_test_mmc_status, UTF_SCAN_PDATA | UTF_SCAN_FDT);

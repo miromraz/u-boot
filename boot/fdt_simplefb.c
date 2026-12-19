@@ -16,6 +16,7 @@
 static int fdt_simplefb_configure_node(void *blob, int off)
 {
 	int xsize, ysize;
+	u32 stride;
 	int bpix; /* log2 of bits per pixel */
 	const char *name;
 	ulong fb_base;
@@ -35,6 +36,7 @@ static int fdt_simplefb_configure_node(void *blob, int off)
 		ysize = ho->ysize;
 		bpix = ho->bpix;
 		fb_base = ho->fb;
+		stride = ho->line_length;
 	} else {
 		ret = uclass_first_device_err(UCLASS_VIDEO, &dev);
 		if (ret)
@@ -45,6 +47,7 @@ static int fdt_simplefb_configure_node(void *blob, int off)
 		ysize = uc_priv->ysize;
 		bpix = uc_priv->bpix;
 		fb_base = plat->base;
+		stride = uc_priv->line_length;
 	}
 
 	switch (bpix) {
@@ -58,8 +61,11 @@ static int fdt_simplefb_configure_node(void *blob, int off)
 		return -EINVAL;
 	}
 
+	if (!stride)
+		stride = xsize * VNBYTES(bpix);
+
 	return fdt_setup_simplefb_node(blob, off, fb_base, xsize, ysize,
-				       xsize * (1 << bpix) / 8, name);
+				       stride, name);
 }
 
 int fdt_simplefb_add_node(void *blob)

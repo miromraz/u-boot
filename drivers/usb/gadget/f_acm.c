@@ -551,10 +551,6 @@ static int acm_add(struct usb_configuration *c)
 	f_acm->usb_function.hs_descriptors = acm_hs_function;
 	f_acm->usb_function.setup = acm_setup;
 
-	status = udc_device_get_by_index(0, &f_acm->udc);
-	if (status)
-		goto err;
-
 	status = usb_add_function(c, &f_acm->usb_function);
 	if (status)
 		goto err;
@@ -630,14 +626,31 @@ static void acm_stdio_puts(struct stdio_dev *dev, const char *str)
 	__acm_tx(f_acm);
 }
 
+static int acm_stdio_stop(struct stdio_dev *dev)
+{
+	struct f_acm *f_acm = stdio_to_acm(dev);
+	struct udevice *udc;
+
+	if (!f_acm)
+		return 0;
+
+	/* Unregistering the gadget frees f_acm. */
+	udc = f_acm->udc;
+	g_dnl_unregister();
+	g_dnl_clear_detach();
+	dev->priv = NULL;
+	udc_device_put(udc);
+
+	return 0;
+}
+
 static int acm_stdio_start(struct stdio_dev *dev)
 {
-	struct udevice *udc;
+	struct udevice *udc = NULL;
 	int ret;
 
-	if (dev->priv) { /* function already exist */
+	if (dev->priv)
 		return 0;
-	}
 
 	ret = udc_device_get_by_index(0, &udc);
 	if (ret) {
@@ -649,30 +662,31 @@ static int acm_stdio_start(struct stdio_dev *dev)
 
 	ret = g_dnl_register("usb_serial_acm");
 	if (ret)
-		return ret;
+		goto put_udc;
 
-	if (default_acm_function)
-		dev->priv = default_acm_function;
-	else
-		return -ENODEV;
+	if (!default_acm_function) {
+		g_dnl_unregister();
+		ret = -ENODEV;
+		goto put_udc;
+	}
+
+	default_acm_function->udc = udc;
+	dev->priv = default_acm_function;
 
 	while (!acm_connected(dev)) {
-		if (ctrlc())
+		if (ctrlc()) {
+			acm_stdio_stop(dev);
 			return -ECANCELED;
+		}
 
 		schedule();
 	}
 
 	return 0;
-}
 
-static int acm_stdio_stop(struct stdio_dev *dev)
-{
-	g_dnl_unregister();
-	g_dnl_clear_detach();
-	dev->priv = NULL;
-
-	return 0;
+put_udc:
+	udc_device_put(udc);
+	return ret;
 }
 
 int drv_usbacm_init(void)

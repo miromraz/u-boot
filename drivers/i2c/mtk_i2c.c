@@ -1193,6 +1193,9 @@ static const struct dm_i2c_ops mtk_i2c_ops = {
 
 static const struct udevice_id mtk_i2c_ids[] = {
 	{
+		.compatible = "mediatek,mt6797-i2c",
+		.data = (ulong)&mt76xx_soc_data,
+	}, {
 		.compatible = "mediatek,mt7622-i2c",
 		.data = (ulong)&mt76xx_soc_data,
 	}, {

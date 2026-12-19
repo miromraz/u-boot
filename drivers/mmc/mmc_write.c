@@ -11,6 +11,7 @@
 #include <dm.h>
 #include <part.h>
 #include <div64.h>
+#include <u-boot/schedule.h>
 #include <linux/math64.h>
 #include "mmc_private.h"
 
@@ -119,6 +120,8 @@ ulong mmc_berase(struct blk_desc *block_dev, lbaint_t start, lbaint_t blkcnt)
 	}
 
 	while (blk < blkcnt) {
+		/* Service the (LK-armed) watchdog across long erases. */
+		schedule();
 		if (IS_SD(mmc) && mmc->ssr.au) {
 			blk_r = ((blkcnt - blk) > mmc->ssr.au) ?
 				mmc->ssr.au : (blkcnt - blk);
@@ -222,6 +225,24 @@ static ulong mmc_write_blocks(struct mmc *mmc, lbaint_t start,
 	if (err)
 		return 0;
 
+	/*
+	 * Controllers that implement wait_dat0 make mmc_poll_for_busy() return
+	 * without ever issuing CMD13, so the card's R1 error bits (e.g.
+	 * WP_VIOLATION, bit 26, when writing a write-protected region) are
+	 * never inspected and a rejected write still looks like success. Read
+	 * the status once more and fail the write if any error bit is set.
+	 */
+	if (!mmc_host_is_spi(mmc)) {
+		unsigned int status;
+
+		if (mmc_send_status(mmc, &status))
+			return 0;
+		if (status & MMC_STATUS_MASK) {
+			printf("mmc write failed, status %#08x\n", status);
+			return 0;
+		}
+	}
+
 	return blkcnt;
 }
 
@@ -255,6 +276,8 @@ ulong mmc_bwrite(struct blk_desc *block_dev, lbaint_t start, lbaint_t blkcnt,
 	b_max = mmc_get_b_max(mmc, (void *)src, blkcnt);
 
 	do {
+		/* Service the (LK-armed) watchdog across long writes. */
+		schedule();
 		cur = (blocks_todo > b_max) ? b_max : blocks_todo;
 		if (mmc_write_blocks(mmc, start, cur, src) != cur)
 			return 0;

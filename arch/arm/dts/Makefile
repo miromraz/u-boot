@@ -1050,6 +1050,8 @@ mt8391-genio-720-evk-ufs-edp-dtbs := mt8391-genio-720-evk.dtb \
 				     mt8371-genio-common-ufs.dtbo \
 				     mt8371-genio-common-edp.dtbo
 
+dtb-$(CONFIG_TARGET_MT6797) += mt6797-gemini-pda.dtb
+
 dtb-$(CONFIG_ARCH_MEDIATEK) += \
 	mt7622-rfb.dtb \
 	mt7623a-unielec-u7623-02-emmc.dtb \

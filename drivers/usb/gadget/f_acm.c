@@ -11,11 +11,13 @@
 
 #include <circbuf.h>
 #include <console.h>
+#include <env.h>
 #include <errno.h>
 #include <g_dnl.h>
 #include <malloc.h>
 #include <memalign.h>
 #include <stdio_dev.h>
+#include <time.h>
 #include <version.h>
 #include <watchdog.h>
 
@@ -630,9 +632,12 @@ static void acm_stdio_puts(struct stdio_dev *dev, const char *str)
 	__acm_tx(f_acm);
 }
 
+static int acm_stdio_stop(struct stdio_dev *dev);
+
 static int acm_stdio_start(struct stdio_dev *dev)
 {
 	struct udevice *udc;
+	ulong timeout, start;
 	int ret;
 
 	if (dev->priv) { /* function already exist */
@@ -648,17 +653,35 @@ static int acm_stdio_start(struct stdio_dev *dev)
 	g_dnl_clear_detach();
 
 	ret = g_dnl_register("usb_serial_acm");
-	if (ret)
+	if (ret) {
+		udc_device_put(udc);
 		return ret;
+	}
 
-	if (default_acm_function)
-		dev->priv = default_acm_function;
-	else
+	if (!default_acm_function) {
+		g_dnl_unregister();
+		udc_device_put(udc);
 		return -ENODEV;
+	}
+	dev->priv = default_acm_function;
 
+	/*
+	 * Wait for a host to configure the function. A non-zero
+	 * usbacm_timeout (ms) bounds the wait, so that a console which
+	 * lists usbacm does not block the boot without a host attached.
+	 */
+	timeout = env_get_ulong("usbacm_timeout", 10, 0);
+	start = get_timer(0);
 	while (!acm_connected(dev)) {
-		if (ctrlc())
+		if (ctrlc()) {
+			acm_stdio_stop(dev);
 			return -ECANCELED;
+		}
+
+		if (timeout && get_timer(start) > timeout) {
+			acm_stdio_stop(dev);
+			return -ETIMEDOUT;
+		}
 
 		schedule();
 	}
@@ -668,9 +691,21 @@ static int acm_stdio_start(struct stdio_dev *dev)
 
 static int acm_stdio_stop(struct stdio_dev *dev)
 {
+	struct f_acm *f_acm = stdio_to_acm(dev);
+	/* f_acm is freed by the unbind below */
+	struct udevice *udc = f_acm ? f_acm->udc : NULL;
+
 	g_dnl_unregister();
 	g_dnl_clear_detach();
 	dev->priv = NULL;
+
+	/*
+	 * Release the controller like ums and fastboot do, so that the next
+	 * gadget gets a freshly probed UDC instead of a stale one that never
+	 * enumerates.
+	 */
+	if (udc)
+		udc_device_put(udc);
 
 	return 0;
 }

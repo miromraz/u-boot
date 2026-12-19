@@ -6,6 +6,8 @@
 
 #include <bzlib.h>
 #include <dm.h>
+#include <fdt_simplefb.h>
+#include <fdt_support.h>
 #include <gzip.h>
 #include <log.h>
 #include <malloc.h>
@@ -45,6 +47,45 @@ static int dm_test_video_base(struct unit_test_state *uts)
 	return 0;
 }
 DM_TEST(dm_test_video_base, UTF_SCAN_PDATA | UTF_SCAN_FDT);
+
+/* Padding at the end of each scanline must be included in the OS mapping. */
+static int dm_test_video_simplefb(struct unit_test_state *uts)
+{
+	u64 blob[128];
+	struct video_priv *priv;
+	struct udevice *dev;
+	const fdt32_t *reg;
+	int node, len, ret, stride;
+	u16 width;
+
+	if (!IS_ENABLED(CONFIG_FDT_SIMPLEFB))
+		return -EAGAIN;
+
+	ut_assertok(uclass_get_device(UCLASS_VIDEO, 0, &dev));
+	priv = dev_get_uclass_priv(dev);
+	ut_assertok(fdt_create_empty_tree(blob, sizeof(blob)));
+
+	/* Keep the actual framebuffer pitch, but expose fewer pixels. */
+	width = priv->xsize;
+	stride = priv->line_length;
+	priv->xsize = width - 6;
+	ret = fdt_simplefb_add_node(blob);
+	priv->xsize = width;
+	ut_assertok(ret);
+
+	node = fdt_node_offset_by_compatible(blob, -1, "simple-framebuffer");
+	ut_assert(node >= 0);
+	ut_asserteq(width - 6, fdt_getprop_u32_default_node(blob, node, 0, "width", 0));
+	ut_asserteq(stride, fdt_getprop_u32_default_node(blob, node, 0, "stride", 0));
+	reg = fdt_getprop(blob, node, "reg", &len);
+	ut_assertnonnull(reg);
+	ut_asserteq(3 * sizeof(*reg), len);
+	ut_asserteq(stride * priv->ysize, fdt32_to_cpu(reg[2]));
+
+	return 0;
+}
+
+DM_TEST(dm_test_video_simplefb, UTF_SCAN_PDATA | UTF_SCAN_FDT);
 
 int video_compress_fb(struct unit_test_state *uts, struct udevice *dev,
 		      bool use_copy)

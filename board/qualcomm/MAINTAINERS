@@ -22,3 +22,12 @@ QUALCOMM DRAGONWING QCS9100
 M:	Varadarajan Narayanan <quic_varada@quicinc.com>
 S:	Maintained
 N:	qcs9100
+
+QUALCOMM SM7125 SAMSUNG GALAXY A52 4G (a52q)
+M:	Miroslav Mráz <mraz.miro@seznam.cz>
+S:	Maintained
+F:	board/qualcomm/a52q.config
+F:	board/qualcomm/a52q.env
+F:	doc/board/qualcomm/samsung-a52q.rst
+N:	a52q
+N:	sm7125

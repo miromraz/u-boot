@@ -56,10 +56,10 @@ u32 fdt_getprop_u32_default_node(const void *fdt, int off, int cell,
 		return dflt;
 
 	/* Check if property is long enough */
-	if (len < ((cell + 1) * sizeof(uint32_t)))
+	if (cell < 0 || cell >= len / sizeof(*val))
 		return dflt;
 
-	return fdt32_to_cpu(*val);
+	return fdt32_to_cpu(val[cell]);
 }
 
 /**

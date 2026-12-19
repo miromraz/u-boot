@@ -156,3 +156,20 @@ static int test_boot_fdt_rsv_above_ram_top(struct unit_test_state *uts)
 	return 0;
 }
 IMAGE_FDT_TEST(test_boot_fdt_rsv_above_ram_top, UTF_CONSOLE);
+
+static int test_fdt_getprop_cell(struct unit_test_state *uts)
+{
+	u64 blob[64];
+
+	ut_assertok(fdt_create_empty_tree(blob, sizeof(blob)));
+	ut_assertok(fdt_setprop_u64(blob, 0, "value", 0x123456789abcdef0ULL));
+	ut_asserteq(0x12345678, fdt_getprop_u32_default_node(blob, 0, 0, "value", 42));
+	ut_asserteq(0x9abcdef0, fdt_getprop_u32_default_node(blob, 0, 1, "value", 42));
+	ut_asserteq(42, fdt_getprop_u32_default_node(blob, 0, 2, "value", 42));
+	ut_asserteq(42, fdt_getprop_u32_default_node(blob, 0, -1, "value", 42));
+	ut_asserteq(42, fdt_getprop_u32_default_node(blob, 0, 0, "missing", 42));
+
+	return 0;
+}
+
+IMAGE_FDT_TEST(test_fdt_getprop_cell, 0);

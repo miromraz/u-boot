@@ -95,13 +95,14 @@ the filesystem:
    setexpr squashsize ${squashsize} + 0x1ff
    setexpr squashsize ${squashsize} / 0x200
 
-Then we can create a block map that maps to that slice of the full
-partition:
+The linear mapping takes the backing block number in decimal by
+default. Prefix the hexadecimal result of ``setexpr`` with ``0x`` so the
+mapping starts at the intended block:
 
 ::
 
    blkmap create sq
-   blkmap map sq 0 ${squashsize} linear mmc 0 ${squashblk}
+   blkmap map sq 0 ${squashsize} linear mmc 0 0x${squashblk}
 
 Now we can access the filesystem:
 

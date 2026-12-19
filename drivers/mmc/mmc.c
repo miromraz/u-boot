@@ -311,22 +311,19 @@ int mmc_send_status(struct mmc *mmc, unsigned int *status)
 
 int mmc_poll_for_busy(struct mmc *mmc, int timeout_ms)
 {
+	ulong start = get_timer(0);
 	unsigned int status;
 	int err;
 
 	err = mmc_wait_dat0(mmc, 1, timeout_ms * 1000);
-	if (err != -ENOSYS)
+	/* DAT0 reports the end of programming, not the card status. */
+	if (err != -ENOSYS && (err || mmc_host_is_spi(mmc)))
 		return err;
 
 	while (1) {
 		err = mmc_send_status(mmc, &status);
 		if (err)
 			return err;
-
-		if ((status & MMC_STATUS_RDY_FOR_DATA) &&
-		    (status & MMC_STATUS_CURR_STATE) !=
-		     MMC_STATE_PRG)
-			return 0;
 
 		if (status & MMC_STATUS_MASK) {
 #if !defined(CONFIG_XPL_BUILD) || defined(CONFIG_SPL_LIBCOMMON_SUPPORT)
@@ -335,7 +332,12 @@ int mmc_poll_for_busy(struct mmc *mmc, int timeout_ms)
 			return -ECOMM;
 		}
 
-		if (timeout_ms-- <= 0)
+		if ((status & MMC_STATUS_RDY_FOR_DATA) &&
+		    (status & MMC_STATUS_CURR_STATE) !=
+		     MMC_STATE_PRG)
+			return 0;
+
+		if (get_timer(start) >= timeout_ms)
 			break;
 
 		udelay(1000);

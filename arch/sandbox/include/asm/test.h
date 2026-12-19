@@ -369,4 +369,13 @@ bool sandbox_sf_bootdev_enabled(void);
  */
 void sandbox_sf_set_enable_bootdevs(bool enable);
 
+/**
+ * sandbox_mmc_set_status() - Set the next card status and DAT0 behaviour
+ *
+ * @dev: Sandbox MMC controller
+ * @error_cmd: Command returning a one-shot error in its response
+ * @dat0: true to emulate hardware busy polling
+ */
+void sandbox_mmc_set_status(struct udevice *dev, uint error_cmd, bool dat0);
+
 #endif

@@ -30,7 +30,24 @@ struct sandbox_mmc_priv {
 	char *buf;
 	int csize;	/* CSIZE value to report */
 	int size;
+	uint error_cmd;
+	bool dat0;
 };
+
+void sandbox_mmc_set_status(struct udevice *dev, uint error_cmd, bool dat0)
+{
+	struct sandbox_mmc_priv *priv = dev_get_priv(dev);
+
+	priv->error_cmd = error_cmd;
+	priv->dat0 = dat0;
+}
+
+static int sandbox_mmc_wait_dat0(struct udevice *dev, int state, int timeout_us)
+{
+	struct sandbox_mmc_priv *priv = dev_get_priv(dev);
+
+	return priv->dat0 ? 0 : -ENOSYS;
+}
 
 /**
  * sandbox_mmc_send_cmd() - Emulate SD commands
@@ -56,7 +73,12 @@ static int sandbox_mmc_send_cmd(struct udevice *dev, struct mmc_cmd *cmd,
 		cmd->response[0] = 0xaa;
 		break;
 	case MMC_CMD_SEND_STATUS:
+	case MMC_CMD_STOP_TRANSMISSION:
 		cmd->response[0] = MMC_STATUS_RDY_FOR_DATA;
+		if (priv->error_cmd == cmd->cmdidx) {
+			cmd->response[0] |= MMC_STATUS_ERROR;
+			priv->error_cmd = 0;
+		}
 		break;
 	case MMC_CMD_SELECT_CARD:
 		break;
@@ -86,8 +108,6 @@ static int sandbox_mmc_send_cmd(struct udevice *dev, struct mmc_cmd *cmd,
 	case MMC_CMD_WRITE_MULTIPLE_BLOCK:
 		memcpy(&priv->buf[cmd->cmdarg * data->blocksize], data->src,
 		       data->blocks * data->blocksize);
-		break;
-	case MMC_CMD_STOP_TRANSMISSION:
 		break;
 	case SD_CMD_ERASE_WR_BLK_START:
 		erase_start = cmd->cmdarg;
@@ -142,6 +162,7 @@ static const struct dm_mmc_ops sandbox_mmc_ops = {
 	.send_cmd = sandbox_mmc_send_cmd,
 	.set_ios = sandbox_mmc_set_ios,
 	.get_cd = sandbox_mmc_get_cd,
+	.wait_dat0 = sandbox_mmc_wait_dat0,
 };
 
 static int sandbox_mmc_of_to_plat(struct udevice *dev)
